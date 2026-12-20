@@ -48,6 +48,7 @@ Configuration is environment only — nothing is baked into the image:
 | `JUUKU_PASSWORD` | optional shared password; unset means no login at all |
 | `JUUKU_TRUST_PROXY` | only when a proxy is in front: a hop count (`1`) or `loopback`. See below |
 | `JUUKU_FAVORITES` | `playlist` (default) keeps favorites in a Navidrome playlist called `Favorites`; `star` uses Navidrome's own star flag, the heart its web UI shows. The two lists are separate and nothing is copied when you change it. Any other value stops the start |
+| `JUUKU_REPEAT_LEAD_S` | optional. Repeat-one restarts the track this many seconds before it ends, so the next song never starts (default `1`, decimals allowed). Navidrome reports the position in whole seconds, so values below 1 change little. Raise it if the next song still leaks in, lower it if the end of the song is cut off. Empty, negative or non-numeric values fall back to the default |
 | `NODE_EXTRA_CA_CERTS` | optional, for a Navidrome behind a private CA |
 
 ### The Navidrome account, and `Jukebox.AdminOnly`

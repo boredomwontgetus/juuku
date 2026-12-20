@@ -10,7 +10,15 @@ import { createFavorites, parseMode } from './favorites.mjs';
 import { jsonWrites } from './json-writes.mjs';
 import { albumThatPlayed, bump, queueStillOurs, resolvePlaylist } from './recent.mjs';
 import { updateInfo } from './version.mjs';
-import { REPEAT_MODES, createEndWatcher, repeatAtEnd } from './repeat.mjs';
+import {
+  REPEAT_MODES,
+  REPEAT_ONE_LEAD_S,
+  createEndWatcher,
+  msUntilFinePoll,
+  repeatAtEnd,
+  repeatOneDue,
+  secondsLeft,
+} from './repeat.mjs';
 import { createScrobbler } from './scrobble.mjs';
 import { isVolumeReset, lastVolume, loadVolume, rememberVolume, shouldAdopt } from './volume.mjs';
 import { dropDeadSockets, livePlayers, quitPlayers, socketReport, socketsShared } from './player.mjs';
@@ -378,6 +386,8 @@ function readState() {
       // actually played are remembered here instead of scrobbling every track.
       noteAlbum(lastObserved, payload);
       lastObserved = payload;
+      // repeat-one restarts the track just before it ends: every fresh read re-arms it
+      armRepeatOne(payload);
       // a read that overlapped a write answers with the queue from before it, and
       // caching that is how the UI showed the old order right after a skip
       if (epoch === stateEpoch) {
@@ -601,6 +611,12 @@ app.post('/api/repeat', wrap(async (req, res) => {
   if (!REPEAT_MODES.includes(mode)) throw badRequest(`mode must be one of ${REPEAT_MODES.join(', ')}`);
   repeatMode = mode;
   saveRecent();
+  // the end-of-track watch depends on the mode: drop it, and re-arm from a fresh read
+  disarmRepeatOne();
+  if (mode === 'one') {
+    invalidateState();
+    void readState().catch(() => {});
+  }
   res.json({ mode: repeatMode });
 }));
 
@@ -749,6 +765,83 @@ async function loopQueue(index) {
   } catch (err) {
     console.warn(`repeat restart failed: ${err.message}`);
   }
+}
+
+// ------------------------------------------------------------------ repeat one
+/**
+ * Repeat-one restarts the track *before* it ends. Waiting for the queue to advance and
+ * then skipping back left the next song audible for a poll interval. A fresh read
+ * (any client's poll, or the server's own tick) arms a timer for `FINE_WINDOW_S` before
+ * the end; from there the player is read every `FINE_POLL_MS` until the track is within
+ * the lead, and only then does the one `skip` go out. Every step re-checks that it is
+ * still the same track and still playing, so a pause, a manual skip or a new queue just
+ * hands back to the normal observers.
+ */
+const FINE_WINDOW_S = 3;
+const FINE_POLL_MS = 250;
+const RESTART_COOLDOWN_MS = 2_000;
+const leadEnv = Number(process.env.JUUKU_REPEAT_LEAD_S);
+const REPEAT_LEAD_S = Number.isFinite(leadEnv) && leadEnv >= 0 && process.env.JUUKU_REPEAT_LEAD_S ? leadEnv : REPEAT_ONE_LEAD_S;
+let repeatOneTimer = null;
+let lastRepeatOneAt = 0;
+
+function disarmRepeatOne() {
+  clearTimeout(repeatOneTimer);
+  repeatOneTimer = null;
+}
+
+function armRepeatOneTimer(task, ms) {
+  clearTimeout(repeatOneTimer);
+  repeatOneTimer = setTimeout(() => void task(), ms);
+  repeatOneTimer.unref();
+}
+
+function armRepeatOne(state) {
+  disarmRepeatOne();
+  if (repeatMode !== 'one' || !state?.status?.playing) return;
+  const left = secondsLeft(state);
+  if (left === null) return;
+  const index = state.status.currentIndex;
+  const trackId = state.entries[index]?.id;
+  armRepeatOneTimer(() => watchTrackEnd(index, trackId), msUntilFinePoll(left, FINE_WINDOW_S));
+}
+
+async function watchTrackEnd(index, trackId) {
+  repeatOneTimer = null;
+  try {
+    const state = playlistOf((await call('jukeboxControl', { action: 'get' })).jukeboxPlaylist ?? {});
+    const sameTrack = state.status.currentIndex === index && state.entries[index]?.id === trackId;
+    if (repeatMode !== 'one' || !state.status.playing || !sameTrack) {
+      armRepeatOne(state);
+      return;
+    }
+    if (repeatOneDue('one', state, REPEAT_LEAD_S) === null) {
+      armRepeatOneTimer(() => watchTrackEnd(index, trackId), FINE_POLL_MS);
+      return;
+    }
+    await serialWrite(() => replayTrack(index, trackId));
+  } catch (err) {
+    // the server's own tick reads the state again within seconds and re-arms
+    console.warn(`repeat-one watch failed: ${err.message}`);
+  }
+}
+
+/** The one skip back to the start. Runs inside the write lock, so it reads once more. */
+async function replayTrack(index, trackId) {
+  const state = playlistOf((await call('jukeboxControl', { action: 'get' })).jukeboxPlaylist ?? {});
+  const due = repeatOneDue(repeatMode, state, REPEAT_LEAD_S);
+  if (due !== index || state.entries[index]?.id !== trackId) {
+    armRepeatOne(state);
+    return;
+  }
+  if (Date.now() - lastRepeatOneAt < RESTART_COOLDOWN_MS) return;
+  lastRepeatOneAt = Date.now();
+  // a skip resumes playback by itself; a `start` on top of it spawns a second mpv
+  await call('jukeboxControl', { action: 'skip', index, offset: 0 });
+  invalidateState();
+  console.log(`[repeat] replaying track ${index} before it ends`);
+  // read the player once the new lap has begun, which arms the next one
+  armRepeatOneTimer(() => readState().catch(() => {}), 1_500);
 }
 
 // -------------------------------------------------------------------- meta

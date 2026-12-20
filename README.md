@@ -73,6 +73,7 @@ docker run -d --name juuku -p 3101:3101 --read-only --cap-drop ALL \
 | `JUUKU_PASSWORD` | optional lock on Juuku itself. Unset means no login at all (the LAN default) |
 | `JUUKU_TRUST_PROXY` | only behind a reverse proxy: a hop count (`1`) or `loopback` |
 | `JUUKU_FAVORITES` | where the heart saves: `playlist` (default, a `Favorites` playlist) or `star` (Navidrome's own star flag) |
+| `JUUKU_REPEAT_LEAD_S` | optional: how many seconds before the end repeat-one restarts the track (default `1`) |
 
 Navidrome defaults `Jukebox.AdminOnly` to true, so the Juuku account has to be an admin
 unless you set `ND_JUKEBOX_ADMINONLY=false` on the Navidrome side. That trade, and the
