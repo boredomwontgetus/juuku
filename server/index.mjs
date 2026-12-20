@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { cleanArtist, cleanTitle, parseLrc, pickCandidate, sameTitle, versionMarked } from './lyrics.mjs';
 import { COOKIE, MAX_AGE, createAuth, createThrottle, readCookie } from './auth.mjs';
 import { getProfile, putProfile } from './store.mjs';
+import { createFavorites, parseMode } from './favorites.mjs';
 import { jsonWrites } from './json-writes.mjs';
 import { albumThatPlayed, bump, queueStillOurs, resolvePlaylist } from './recent.mjs';
 import { updateInfo } from './version.mjs';
@@ -1273,49 +1274,23 @@ app.delete('/api/playlists/:id/songs/:songId', wrap(async (req, res) => serialWr
 
 // ----------------------------------------------------------------- favourites
 
-async function findFavoritesPlaylist() {
-  const response = await call('getPlaylists');
-  return (response.playlists?.playlist ?? []).find((entry) => entry.name === FAVORITES_PLAYLIST) ?? null;
-}
-
-async function favoritesPayload() {
-  const playlist = await findFavoritesPlaylist();
-  if (!playlist) return { playlistId: null, songs: [] };
-  const response = await call('getPlaylist', { id: playlist.id });
-  return { playlistId: playlist.id, songs: (response.playlist.entry ?? []).map(song) };
-}
+// Where a favorite lives is the operator's call (JUUKU_FAVORITES): a Navidrome playlist
+// called Favorites (default), or Navidrome's own starred flag. See favorites.mjs.
+const favorites = createFavorites({ call, song, serialWrite, mode: parseMode(process.env.JUUKU_FAVORITES) });
 
 app.get('/api/favorites', wrap(async (_req, res) => {
-  res.json(await favoritesPayload());
+  res.json(await favorites.list());
 }));
 
 app.post('/api/favorites', wrap(async (req, res) => {
   const ids = req.body?.ids;
   if (!Array.isArray(ids) || ids.length === 0) throw badRequest('ids must be a non-empty array');
-
-  const { playlistId, songs: existing } = await favoritesPayload();
-  const known = new Set(existing.map((entry) => entry.id));
-  const toAdd = ids.filter((id) => !known.has(id));
-  if (toAdd.length === 0) return res.json(await favoritesPayload());
-
-  if (!playlistId) {
-    await call('createPlaylist', { name: FAVORITES_PLAYLIST, songId: toAdd }, { repeat: ['songId'] });
-  } else {
-    await call('updatePlaylist', { playlistId, songIdToAdd: toAdd }, { repeat: ['songIdToAdd'] });
-  }
-  res.json(await favoritesPayload());
+  res.json(await favorites.add(ids));
 }));
 
-// same read-then-write pair as the playlist rows: the heart is one playlist, so two
-// deletes racing here lose a different track than the one that was asked for
-app.delete('/api/favorites/:id', wrap(async (req, res) => serialWrite(async () => {
-  const { playlistId, songs } = await favoritesPayload();
-  const index = songs.findIndex((entry) => entry.id === req.params.id);
-  if (playlistId && index >= 0) {
-    await call('updatePlaylist', { playlistId, songIndexToRemove: index });
-  }
-  res.json(await favoritesPayload());
-})));
+app.delete('/api/favorites/:id', wrap(async (req, res) => {
+  res.json(await favorites.remove(req.params.id));
+}));
 
 // an unknown /api path is not a page of the app: without this the SPA catch-all
 // answered it with index.html and a 200, which reads as "expected JSON" far away

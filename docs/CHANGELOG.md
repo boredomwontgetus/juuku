@@ -7,6 +7,10 @@ Newest first. Tags: **Feature**, **Fix**, **Break**.
 `package.json` and the `v*` tag move together: a fix bumps the patch, a feature the
 minor, and the tag is what CI builds the published image from.
 
+## Unreleased
+
+- **Feature** — `JUUKU_FAVORITES=star` keeps favorites as Navidrome's own star flag (the heart its web UI and most Subsonic clients show) instead of the `Favorites` playlist. Unset or `playlist` is the behaviour from before; any other value stops the start. It is an environment variable only, with no setting in the app, and the two lists stay separate.
+
 ## v0.9.6 — 2026-11-28
 
 - **Feature** — an album names the artist on the tracks that aren't the album artist's: every track of a compilation, and a guest track ("Daft Punk feat. Robyn") on an ordinary album. Tracks by the album artist stay one line.

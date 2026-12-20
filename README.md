@@ -29,7 +29,7 @@ machine. Juuku is the remote that should have come in the box.
 | **Library** | Album grid with paging, artist list, one search across songs, albums and artists. Tapping a track queues it, ▶ plays it now. |
 | **Player** | Full-screen player that minimizes to a bar: artwork, scrubber that seeks inside the track, transport, volume, favorite. |
 | **Queue** | Its own view: skip to an entry, remove one, shuffle, clear the lot. It follows the playing track by itself. |
-| **Favorites** | The heart writes to a `Favorites` playlist in Navidrome, so your other clients see the same list. |
+| **Favorites** | The heart writes to a `Favorites` playlist in Navidrome, so your other clients see the same list — or, with `JUUKU_FAVORITES=star`, to Navidrome's own star flag. |
 | **Lyrics** | Synced from the track's embedded `.lrc`/`LYRICS` tag through Navidrome, falling back to [LRCLIB](https://lrclib.net/) when a track has none. |
 | **Home** | What played last — albums and playlists — plus last added, newest release and daily picks you can re-roll, from your own library. |
 | **Scrobbling** | Jukebox playback reaches Last.fm and ListenBrainz through Navidrome's own scrobbler, so the room's plays count too. No keys to paste here. |
@@ -72,6 +72,7 @@ docker run -d --name juuku -p 3101:3101 --read-only --cap-drop ALL \
 | `NAVIDROME_PASSWORD` | **that** account's password. Server-side only, never sent to the browser |
 | `JUUKU_PASSWORD` | optional lock on Juuku itself. Unset means no login at all (the LAN default) |
 | `JUUKU_TRUST_PROXY` | only behind a reverse proxy: a hop count (`1`) or `loopback` |
+| `JUUKU_FAVORITES` | where the heart saves: `playlist` (default, a `Favorites` playlist) or `star` (Navidrome's own star flag) |
 
 Navidrome defaults `Jukebox.AdminOnly` to true, so the Juuku account has to be an admin
 unless you set `ND_JUKEBOX_ADMINONLY=false` on the Navidrome side. That trade, and the

@@ -5,6 +5,7 @@ import type { Jukebox } from '../useJukebox';
 
 export function FavoritesView({ jbox }: { jbox: Jukebox }) {
   const { favorites } = jbox;
+  const stars = jbox.favoritesMode === 'star';
   const total = favorites.reduce((sum, song) => sum + (song.duration || 0), 0);
 
   return (
@@ -32,8 +33,9 @@ export function FavoritesView({ jbox }: { jbox: Jukebox }) {
 
       {favorites.length === 0 ? (
         <p className="empty">
-          Tap the heart on any track and it lands here — the playlist lives in Navidrome as “Favorites”, so other
-          clients see it too.
+          {stars
+            ? 'Tap the heart on any track and it lands here — it is stored as a Navidrome star, so other clients show the same heart.'
+            : 'Tap the heart on any track and it lands here — the playlist lives in Navidrome as “Favorites”, so other clients see it too.'}
         </p>
       ) : (
         <ul className="rows">
@@ -53,8 +55,10 @@ export function FavoritesView({ jbox }: { jbox: Jukebox }) {
       )}
 
       <p className="fineprint tail">
-        <HeartIcon size={16} filled /> marks tracks in the Navidrome playlist — remove one and it disappears from every
-        client.
+        <HeartIcon size={16} filled />{' '}
+        {stars
+          ? 'marks tracks you have starred in Navidrome — unstar one and it disappears from every client.'
+          : 'marks tracks in the Navidrome playlist — remove one and it disappears from every client.'}
       </p>
     </div>
   );

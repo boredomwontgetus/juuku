@@ -47,6 +47,7 @@ Configuration is environment only — nothing is baked into the image:
 | `HOST` / `PORT` | bind address and port inside the container (`0.0.0.0:3101`) |
 | `JUUKU_PASSWORD` | optional shared password; unset means no login at all |
 | `JUUKU_TRUST_PROXY` | only when a proxy is in front: a hop count (`1`) or `loopback`. See below |
+| `JUUKU_FAVORITES` | `playlist` (default) keeps favorites in a Navidrome playlist called `Favorites`; `star` uses Navidrome's own star flag, the heart its web UI shows. The two lists are separate and nothing is copied when you change it. Any other value stops the start |
 | `NODE_EXTRA_CA_CERTS` | optional, for a Navidrome behind a private CA |
 
 ### The Navidrome account, and `Jukebox.AdminOnly`
