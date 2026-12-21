@@ -37,9 +37,9 @@ With `JUUKU_PASSWORD` set, every route below except `/api/session`, `/api/login`
 | GET | `/api/prefs` | This account's preferences (lyrics settings, recent searches, library sort) |
 | PUT | `/api/prefs` | Merge preferences; unknown keys and wrong shapes are dropped |
 | GET | `/api/lyrics/:id` | Synced or plain lyrics for a song |
-| GET | `/api/favorites` | The `Favorites` playlist as songs |
-| POST | `/api/favorites` | Add songs to it (`{ ids: string[] }`, deduped) |
-| DELETE | `/api/favorites/:songId` | Remove one song from it |
+| GET | `/api/favorites` | The favorites as songs: the `Favorites` playlist or Navidrome's starred songs, per `JUUKU_FAVORITES` |
+| POST | `/api/favorites` | Add songs (`{ ids: string[] }`) |
+| DELETE | `/api/favorites/:songId` | Remove one song |
 | GET | `/api/cover/:id?size=300` | Cover art proxy (cached a day). `size` is clamped to 16–1200 |
 
 ### `GET /api/home?day=YYYY-MM-DD`
@@ -124,7 +124,7 @@ Body: `{ action, index?, offset?, ids?, gain? }`, returns the new `status`.
 
 ### `GET/POST/DELETE /api/favorites`
 
-The playlist is created lazily on the first favorite and named `Favorites`; the API dedupes on add and removes by song id (resolving the playlist index server-side). Responses are always the whole playlist: `{ playlistId, songs }`.
+Where favorites live is the server's `JUUKU_FAVORITES` (`playlist`, the default, or `star`); the API has no per-request switch. In `playlist` mode the playlist is created lazily on the first favorite and named `Favorites`; the API dedupes on add and removes by song id (resolving the playlist index server-side). In `star` mode it uses Navidrome's `star`, `unstar` and `getStarred2` and never touches a playlist. The two lists are independent: nothing is copied when the variable changes. Responses are always the whole list: `{ mode, playlistId, songs }`, with `playlistId` null for stars.
 
 ## Upstream mapping
 
@@ -134,4 +134,4 @@ Everything maps 1:1 onto Subsonic's only jukebox endpoint, `GET /rest/jukeboxCon
 - With `Jukebox.AdminOnly` (the default) only admin users may control it. Otherwise Navidrome refuses with "Jukebox is admin only".
 - Only one playback device exists in practice: `GetDeviceForUser` always returns the default device, so a queue is global, not per user.
 
-Also used: `ping` (health), `search3` (search), `getAlbumList2` / `getAlbum` / `getArtists` / `getArtist` (library browsing), `getCoverArt` (art proxy), `getLyricsBySongId` (lyrics), `createPlaylist` / `updatePlaylist` / `getPlaylists` / `getPlaylist` (favorites).
+Also used: `ping` (health), `search3` (search), `getAlbumList2` / `getAlbum` / `getArtists` / `getArtist` (library browsing), `getCoverArt` (art proxy), `getLyricsBySongId` (lyrics), `createPlaylist` / `updatePlaylist` / `getPlaylists` / `getPlaylist` (favorites as a playlist), `star` / `unstar` / `getStarred2` (favorites as stars).

@@ -78,6 +78,9 @@ export interface Playlist {
 }
 
 export interface Favorites {
+  /** where the server keeps favorites (JUUKU_FAVORITES): a playlist, or Navidrome stars */
+  mode: 'playlist' | 'star';
+  /** null when favorites are Navidrome stars */
   playlistId: string | null;
   songs: Song[];
 }

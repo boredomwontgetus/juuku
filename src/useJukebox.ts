@@ -43,6 +43,8 @@ export interface Jukebox {
   health: Health | null;
   favorites: Song[];
   favoriteIds: Set<string>;
+  /** where the server keeps them, for wording only; the heart behaves the same either way */
+  favoritesMode: Favorites['mode'];
   error: string | null;
   dismissError: () => void;
   busy: boolean;
@@ -74,6 +76,7 @@ export function useJukebox({ paused = false }: { paused?: boolean } = {}): Jukeb
   const [state, setState] = useState<State | null>(null);
   const [health, setHealth] = useState<Health | null>(null);
   const [favorites, setFavorites] = useState<Song[]>([]);
+  const [favoritesMode, setFavoritesMode] = useState<Favorites['mode']>('playlist');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
@@ -251,7 +254,13 @@ export function useJukebox({ paused = false }: { paused?: boolean } = {}): Jukeb
     // while the login screen is up there is nothing to poll for, and every call is a 401
     if (paused) return;
     getHealth().then(setHealth, (err: Error) => setError(err.message));
-    getFavorites().then((payload) => setFavorites(payload.songs), () => {});
+    getFavorites().then(
+      (payload) => {
+        setFavorites(payload.songs);
+        setFavoritesMode(payload.mode);
+      },
+      () => {},
+    );
     refresh();
     const timer = window.setInterval(() => {
       // a poll that is still waiting for a stuck server must not be joined by the
@@ -433,6 +442,7 @@ export function useJukebox({ paused = false }: { paused?: boolean } = {}): Jukeb
           ? await removeFavorite(song.id)
           : await addFavorite([song.id]);
         setFavorites(updated.songs);
+        setFavoritesMode(updated.mode);
       }, isFavorite ? `Removed ${song.title} from favorites` : `Favorited ${song.title}`);
     },
     [favorites, run],
@@ -455,6 +465,7 @@ export function useJukebox({ paused = false }: { paused?: boolean } = {}): Jukeb
     health,
     favorites,
     favoriteIds: new Set(favorites.map((song) => song.id)),
+    favoritesMode,
     error,
     dismissError: () => setError(null),
     busy,

@@ -44,3 +44,43 @@ export function createEndWatcher(confirmations = 2) {
     return index;
   };
 }
+
+/**
+ * Repeat-one used to be a correction made after the fact: Navidrome moved on to the next
+ * track by itself, the poll noticed a second later, and a `skip` jumped back — so the
+ * next song was audible for about a second. The server now restarts the track *before*
+ * it ends, so the queue never advances. Navidrome reports the position in whole
+ * seconds, so "before it ends" is a lead of about a second, not an exact moment.
+ */
+export const REPEAT_ONE_LEAD_S = 1;
+
+/** Seconds left in the current track, or null when that cannot be known. */
+export function secondsLeft(state) {
+  const status = state?.status;
+  const entry = state?.entries?.[status?.currentIndex];
+  const duration = Number(entry?.duration);
+  if (!(duration > 0)) return null;
+  return duration - Number(status.position ?? 0);
+}
+
+/**
+ * The index to replay now, or null. Only a playing track qualifies (a pause keeps its
+ * position and must stay paused), and a track no longer than twice the lead is left
+ * alone so a very short one cannot restart itself in a loop of skips.
+ */
+export function repeatOneDue(mode, state, lead = REPEAT_ONE_LEAD_S) {
+  if (mode !== 'one' || !state?.status?.playing) return null;
+  const left = secondsLeft(state);
+  if (left === null) return null;
+  const duration = Number(state.entries[state.status.currentIndex].duration);
+  if (duration <= lead * 2) return null;
+  return left <= lead ? state.status.currentIndex : null;
+}
+
+/**
+ * How long to wait before polling closely: the track has `left` seconds, the fine poll
+ * should start `windowS` before the end. Zero means start now.
+ */
+export function msUntilFinePoll(left, windowS) {
+  return Math.max(0, (left - windowS) * 1000);
+}

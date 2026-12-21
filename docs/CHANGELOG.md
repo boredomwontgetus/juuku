@@ -7,6 +7,12 @@ Newest first. Tags: **Feature**, **Fix**, **Break**.
 `package.json` and the `v*` tag move together: a fix bumps the patch, a feature the
 minor, and the tag is what CI builds the published image from.
 
+## Unreleased
+
+- **Fix** — repeat-one no longer lets the next song through. It used to be a correction after the fact: Navidrome started the next track by itself, the next poll noticed up to a second later, and a `skip` jumped back, so the wrong song was audible for about a second at every lap. The server now restarts the track before it ends, so the queue never advances: a fresh read of the player arms a timer for three seconds before the end, the player is read every 250 ms from there, and one `skip` to the same index at offset 0 goes out when about a second is left. Every step re-checks that it is still the same track and still playing, so a pause, a manual skip or a new queue just disarms it. It lives on the server, so it also works with no app open. The client's old correction stays as a fallback. Navidrome reports the position in whole seconds, so the restart is only as exact as that: expect to lose up to about a second at the end of each lap.
+- **Feature** — `JUUKU_REPEAT_LEAD_S` sets how many seconds before the end repeat-one restarts the track (default `1`). Raise it if the next song still leaks in, lower it if the end of the song is cut off. An empty, negative or non-numeric value falls back to the default.
+- **Feature** — `JUUKU_FAVORITES=star` keeps favorites as Navidrome's own star flag (the heart its web UI and most Subsonic clients show) instead of the `Favorites` playlist. Unset or `playlist` is the behaviour from before; any other value stops the start. It is an environment variable only, with no setting in the app, and the two lists stay separate.
+
 ## v0.9.6 — 2026-11-28
 
 - **Feature** — an album names the artist on the tracks that aren't the album artist's: every track of a compilation, and a guest track ("Daft Punk feat. Robyn") on an ordinary album. Tracks by the album artist stay one line.
